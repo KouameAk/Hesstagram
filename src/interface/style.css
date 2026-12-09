@@ -1123,13 +1123,18 @@ button.kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 :root .card.zone-danger { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--danger) 35%, transparent), var(--shadow); }
 
 /* ═════════════ Éditeur d'image (retouche avant publication) ═════════════
-   Recadrage + filtres de couleur, voir src/interface/editeur-image.js. */
+   Recadrage, rotation, filtres de couleur et réglages manuels, voir
+   src/interface/editeur-image.js. */
 
 /* Zone grisée qui accueille la photo : le cadre de recadrage y est positionné
-   en absolu, en pixels calculés par editeur-image.js (voir image.onload). */
+   en absolu, en pixels calculés par editeur-image.js (voir calculerAffichage). */
 .edit-stage-conteneur { display: flex; justify-content: center; padding: 10px; background: var(--field); border-radius: var(--r-md); }
 .edit-stage { position: relative; }
-.edit-image { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+/* La photo est centrée dans la zone puis couchée par une rotation CSS (transform posé
+   par editeur-image.js, avec width/height en pixels). `max-width: none` annule la
+   règle globale `img { max-width: 100% }` : une photo pivotée d'un quart de tour est
+   plus large que la zone avant rotation, et ne doit pas être écrasée. */
+.edit-image { position: absolute; left: 50%; top: 50%; width: 0; height: 0; max-width: none; display: block; user-select: none; -webkit-user-drag: none; }
 
 /* Les 4 rectangles sombres qui masquent tout ce qui est hors du cadre de
    recadrage (recalculés à chaque déplacement, voir dessinerCadre()). */
@@ -1162,6 +1167,16 @@ button.kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .edit-cadre.ratio-fixe .edit-poignee.e, .edit-cadre.ratio-fixe .edit-poignee.w { display: none; }
 
 .edit-panneau { margin-top: 16px; }
+
+/* Boutons « 90° à gauche / à droite » de l'onglet Recadrer */
+.edit-rotation { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* Onglet Réglages : une ligne par curseur (nom, curseur, valeur signée) */
+.edit-reglages-entete { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+.edit-reglage { display: grid; grid-template-columns: 88px 1fr 40px; align-items: center; gap: 12px; margin-top: 12px; }
+.edit-reglage label { font: 600 14px var(--font); color: var(--ink-2); }
+.edit-reglage input[type="range"] { width: 100%; margin: 0; accent-color: var(--o-500); }
+.edit-reglage output { text-align: right; color: var(--muted); font: 500 13.5px var(--font); font-variant-numeric: tabular-nums; }
 
 /* Bandeau de vignettes de filtres, une par filtre de FILTRES_IMAGE */
 .edit-filtres { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
