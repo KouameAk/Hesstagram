@@ -66,7 +66,7 @@ Le projet exploite les mécanismes fondamentaux d'une plateforme sociale : publi
 | **Contenu** | Publication de photos (JPEG, PNG, WebP) et vidéos (MP4, WebM) jusqu'à 10 médias par post |
 | **Visibilité** | Contrôle public / amis, vérifié côté serveur sur chaque requête et chaque média servi |
 | **Retouche** | Recadrage (libre, 1:1, 4:5, 16:9), rotation, luminosité, contraste, saturation |
-| **Filtres** | 6 filtres appliqués côté serveur : N&B, sépia, contraste, saturation, vintage, froid |
+| **Filtres** | 6 filtres : N&B, sépia, contraste, saturation, vintage, froid. Aperçu instantané dans l'éditeur ; application côté serveur (ffmpeg) avec le champ facultatif `filtre` de `POST /api/publications/photo` (liste : `GET /api/publications/filtres`) |
 | **Interactions** | Commentaires imbriqués (1 niveau), likes / dislikes sur publications et commentaires, repartage |
 | **Découverte** | Hashtags normalisés, tendances calculées sur 24 h, liste noire administrable |
 | **Social** | Amitié symétrique par demande/acceptation, blocage unilatéral étanche |
