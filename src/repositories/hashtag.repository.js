@@ -41,15 +41,17 @@ export function trouverPublicationsParHashtagPourLeFil(db, moi, nom) {
               u.id AS auteur_id, u.nom AS auteur, u.role AS auteur_role,
               (SELECT COUNT(*) FROM "like" l WHERE l.id_pub = p.id) AS nb_like,
               (SELECT COUNT(*) FROM dislike d WHERE d.id_pub = p.id) AS nb_dislike,
+              (SELECT COUNT(*) FROM republication r WHERE r.id_pub = p.id) AS nb_repost,
               EXISTS(SELECT 1 FROM "like" l WHERE l.id_pub = p.id AND l.id_utilisateur = ?) AS mon_like,
-              EXISTS(SELECT 1 FROM dislike d WHERE d.id_pub = p.id AND d.id_util = ?) AS mon_dislike
+              EXISTS(SELECT 1 FROM dislike d WHERE d.id_pub = p.id AND d.id_util = ?) AS mon_dislike,
+              EXISTS(SELECT 1 FROM republication r WHERE r.id_pub = p.id AND r.id_utilisateur = ?) AS mon_repost
        FROM publication p
        JOIN utilisateur u ON u.id = p.id_utilisateur
        JOIN hashtag h ON h.id_pub = p.id
        WHERE h.nom = ?
        ORDER BY p.date DESC, p.id DESC`,
     )
-    .all(moi, moi, nom);
+    .all(moi, moi, moi, nom);
 }
 
 export function listerListeNoire(db) {

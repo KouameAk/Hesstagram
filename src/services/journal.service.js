@@ -22,6 +22,8 @@ export const ACTIONS = {
   like_retire: 'contenu',
   dislike_ajoute: 'contenu',
   dislike_retire: 'contenu',
+  publication_republiee: 'contenu',
+  republication_retiree: 'contenu',
   signalement_cree: 'signalement',
   signalement_classe: 'signalement',
   publication_moderee: 'signalement',

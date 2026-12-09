@@ -6,6 +6,7 @@
  * tableau de bord.
  * ------------------------------------------------------------
  */
+import { synchroniserCompteurs } from './republication.repository.js';
 
 const maintenant = () => new Date().toISOString();
 
@@ -110,11 +111,19 @@ export function supprimerCompte(db, id, avantCommit) {
     .all(id, id)
     .map((c) => c.id_conversation);
   const sesPubs = 'SELECT id FROM publication WHERE id_utilisateur = ?';
+  // Publications des autres comptes que celui-ci avait republiées : leur compteur de
+  // republications baissera, il faudra le recalculer une fois les lignes supprimées.
+  const republieesParLui = db
+    .prepare('SELECT id_pub FROM republication WHERE id_utilisateur = ?')
+    .all(id)
+    .map((r) => r.id_pub);
 
   db.exec('BEGIN');
   try {
     db.prepare(`DELETE FROM "like" WHERE id_utilisateur = ? OR id_pub IN (${sesPubs})`).run(id, id);
     db.prepare(`DELETE FROM dislike WHERE id_util = ? OR id_pub IN (${sesPubs})`).run(id, id);
+    db.prepare(`DELETE FROM republication WHERE id_utilisateur = ? OR id_pub IN (${sesPubs})`).run(id, id);
+    for (const idPublication of republieesParLui) synchroniserCompteurs(db, idPublication);
     db.prepare(`DELETE FROM commentaire WHERE id_utilisateur = ? OR id_pub IN (${sesPubs})`).run(id, id);
     db.prepare(`DELETE FROM hashtag WHERE id_pub IN (${sesPubs})`).run(id);
     db.prepare('DELETE FROM publication WHERE id_utilisateur = ?').run(id);
