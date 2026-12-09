@@ -1,5 +1,5 @@
 // publications.js — cartes de publication du fil : média, j'aime / je n'aime pas,
-// signalement, retrait. Dépend de app.js.
+// republication, signalement, retrait. Dépend de app.js.
 
 // ── Signaler une publication : motif rapide + précisions ──
 function signalerPublication(p) {
@@ -128,14 +128,23 @@ function ouvrirVisionneuse(src) {
 }
 
 // ── Carte de publication ──
+// `p` est une entrée du fil. Une republication est la publication d'origine avec en
+// plus `republie_par`, `republie_par_id` et `date_republication` : la carte affiche
+// alors un bandeau « X a republié » au-dessus de la publication.
 function cartePublication(p, { onSupprime = null } = {}) {
   const art = document.createElement('article');
   art.className = 'post';
-  art.id = `pub-${p.id}`;
+  // Une même publication peut figurer plusieurs fois dans le fil (l'originale et
+  // chaque republication) : l'id doit rester unique dans la page.
+  art.id = p.republie_par_id ? `pub-${p.id}-republiee-par-${p.republie_par_id}` : `pub-${p.id}`;
   let enCours = false;
 
   const rendre = () => {
     art.innerHTML = `
+      ${p.republie_par ? `<div class="post-republie">
+        ${icone('republier', 'icone-sm')}<span data-republie-par></span>
+        <span class="sep"></span><time datetime="${p.date_republication}" title="${horodatage(p.date_republication)}">${ilYa(p.date_republication)}</time>
+      </div>` : ''}
       <header class="post-tete">
         ${avatar(p.auteur, 48)}
         <div class="auteur">
@@ -157,8 +166,15 @@ function cartePublication(p, { onSupprime = null } = {}) {
         <button class="action ${p.mon_dislike ? 'disliked' : ''}" data-reaction="dislike" aria-pressed="${!!p.mon_dislike}">
           ${icone('pouce_bas')}<span>${p.nb_dislike}</span><span class="libelle">Je n’aime pas</span>
         </button>
+        <button class="action ${p.mon_repost ? 'reposted' : ''}" data-republier aria-pressed="${!!p.mon_repost}"
+          ${p.auteur_id === MOI.id ? 'disabled title="Vous ne pouvez pas republier votre propre publication"' : ''}>
+          ${icone('republier')}<span>${p.nb_repost ?? 0}</span><span class="libelle">Republier</span>
+        </button>
       </div>`;
     art.querySelector('.nom .ellipsis').textContent = p.auteur;
+    if (p.republie_par) {
+      art.querySelector('[data-republie-par]').textContent = p.republie_par_id === MOI.id ? 'Vous avez republié' : `${p.republie_par} a republié`;
+    }
     const texte = art.querySelector('.post-texte');
     if (texte) texte.innerHTML = texteAvecHashtags(p.description);
     brancher();
@@ -187,6 +203,28 @@ function cartePublication(p, { onSupprime = null } = {}) {
         enCours = false;
       };
     });
+
+    // Republier sur son fil (POST) ou retirer sa republication (DELETE). Le serveur
+    // renvoie l'état et le compteur à jour.
+    art.querySelector('[data-republier]').onclick = async () => {
+      if (enCours) return;
+      enCours = true;
+      const avaitRepublie = !!p.mon_repost;
+      try {
+        const r = await api(`/api/publications/${p.id}/republier`, { method: avaitRepublie ? 'DELETE' : 'POST' });
+        Object.assign(p, { nb_repost: r.reposts, mon_repost: r.republie ? 1 : 0 });
+        if (avaitRepublie && p.republie_par_id === MOI.id) {
+          // On retire sa propre republication depuis son entrée dans le fil : elle disparaît.
+          art.remove();
+          onSupprime?.(p);
+        } else {
+          rendre();
+          if (!avaitRepublie) art.querySelector('[data-republier]').classList.add('pop');
+        }
+        toast(avaitRepublie ? 'Republication retirée' : 'Publication republiée');
+      } catch (err) { toastErreur(err); }
+      enCours = false;
+    };
   }
 
   rendre();

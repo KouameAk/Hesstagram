@@ -35,3 +35,20 @@ CREATE TABLE IF NOT EXISTS `journal` (
 
 CREATE INDEX IF NOT EXISTS `journal_utilisateur` ON `journal` (`id_utilisateur`);
 CREATE INDEX IF NOT EXISTS `journal_cible` ON `journal` (`cible_type`, `cible_id`);
+
+-- Republication : un compte republie la publication d'un autre sur son propre fil.
+-- Un compte ne peut republier une même publication qu'une fois (UNIQUE).
+-- Les colonnes `publication.partage` (nombre de republications) et
+-- `publication.republie` (au moins une) du schéma du groupe restent synchronisées
+-- avec cette table, comme les compteurs `like` / `dislike`.
+CREATE TABLE IF NOT EXISTS `republication` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `id_utilisateur` INTEGER NOT NULL,
+    `id_pub` INTEGER NOT NULL,
+    `date` DATETIME NOT NULL,
+    UNIQUE (`id_utilisateur`, `id_pub`),
+    FOREIGN KEY (`id_utilisateur`) REFERENCES `utilisateur` (`id`),
+    FOREIGN KEY (`id_pub`) REFERENCES `publication` (`id`)
+);
+
+CREATE INDEX IF NOT EXISTS `republication_pub` ON `republication` (`id_pub`);

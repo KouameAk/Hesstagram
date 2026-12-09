@@ -8,12 +8,40 @@
  * ------------------------------------------------------------
  */
 import * as filRepository from '../repositories/fil.repository.js';
+import * as republicationRepository from '../repositories/republication.repository.js';
 import { ErreurMetier } from './erreurs.js';
 import { journaliser, extrait, ciblePublication } from './journal.service.js';
 import { supprimerMedia } from './medias.service.js';
 
-export function lireFil(db, moi, filtres) {
-  return filRepository.listerPublications(db, moi, filtres);
+const LIMITE_FIL = 100;
+
+/**
+ * Mélange publications et republications, de la plus récente à la plus ancienne.
+ * Une republication est classée à la date où elle a été faite, et non à celle de
+ * la publication d'origine : elle remonte en haut du fil. Chaque entrée porte
+ * `republie_par` / `republie_par_id` / `date_republication` (null pour une
+ * publication d'origine), l'interface s'en sert pour le bandeau « X a republié ».
+ */
+export function fusionnerFil(publications, republications, limite = LIMITE_FIL) {
+  const entrees = [
+    ...publications.map((p) => ({ ...p, republie_par: null, republie_par_id: null, date_republication: null })),
+    ...republications
+  ];
+  const dateDeTri = (entree) => entree.date_republication ?? entree.date;
+  entrees.sort((a, b) => {
+    const [da, db] = [dateDeTri(a), dateDeTri(b)];
+    return da === db ? b.id - a.id : da < db ? 1 : -1;
+  });
+  return entrees.slice(0, limite);
+}
+
+export function lireFil(db, moi, filtres = {}) {
+  const publications = filRepository.listerPublications(db, moi, filtres);
+  // Les republications ne figurent que dans le fil général : le fil d'un compte
+  // (?auteur=, utilisé par la modération) et une publication précise (?id=) ne
+  // montrent que des publications d'origine, jamais celles d'un autre compte.
+  if (filtres.auteur || filtres.id) return publications;
+  return fusionnerFil(publications, republicationRepository.listerRepublications(db, moi, filtres));
 }
 
 // L'auteur retire sa publication ; un modérateur ou un admin peut retirer

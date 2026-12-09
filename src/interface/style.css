@@ -581,8 +581,17 @@ img.logo-marque {
 .action.liked .icone { fill: currentColor; }
 .action.disliked { color: var(--ink); }
 .action.disliked .icone { fill: var(--line-2); }
+.action.reposted { color: var(--success); }
+/* Republier sa propre publication n'a pas de sens : le bouton reste visible (avec le compteur) mais inactif. */
+.action:disabled { opacity: .5; cursor: default; }
+.action:disabled:hover { background: transparent; }
 .action.pop .icone { animation: pop .4s var(--ease); }
 @keyframes pop { 40% { transform: scale(1.35) rotate(-8deg); } }
+/* Bandeau « X a republié » au-dessus d'une publication republiée */
+.post-republie { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--muted); font: 600 13.5px var(--font); }
+.post-republie .icone { color: var(--success); }
+.post-republie .sep { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); }
+.post-republie time { font-weight: 400; }
 .post-actions .droite { margin-left: auto; display: flex; gap: 2px; }
 .apercu-coms { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; }
 .apercu-coms b { font-weight: 600; }
