@@ -35,6 +35,12 @@ export const COMPTES_PRECONFIGURES = [
 
 export function installerSchemaInterface(db) {
   db.exec(fs.readFileSync(CHEMIN_SCHEMA, 'utf-8'));
+
+  // La table `ami` de BDD.sqlite n'a pas de statut : on ajoute la colonne si elle manque.
+  const colonnes = db.prepare('PRAGMA table_info(ami)').all();
+  if (!colonnes.some((c) => c.name === 'statut')) {
+    db.exec("ALTER TABLE ami ADD COLUMN statut TEXT NOT NULL DEFAULT 'en_attente'");
+  }
 }
 
 function creerCompte(db, { nom, mdp, role }, date) {

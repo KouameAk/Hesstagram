@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f4f1">
+<title>Amis · Hesstagram</title>
+<link rel="icon" href="/logo_Hesstagram.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body>
+<div class="app" id="app" hidden>
+  <main class="main">
+    <header class="entete">
+      <h1>Amis</h1>
+    </header>
+
+    <div class="page" style="max-width:760px">
+      <div class="card card-pad" style="margin-bottom:16px">
+        <div class="card-titre"><h3>Ajouter un ami</h3></div>
+        <form id="form-ami" style="display:flex;gap:12px;flex-wrap:wrap">
+          <input class="input" id="nom-ami" style="flex:1;min-width:200px" placeholder="Nom d’utilisateur" required>
+          <button class="btn btn-primary" type="submit">Envoyer la demande</button>
+        </form>
+      </div>
+
+      <div class="card card-pad" style="margin-bottom:16px">
+        <div class="card-titre"><h3>Demandes reçues</h3></div>
+        <div id="recues"></div>
+      </div>
+
+      <div class="card card-pad" style="margin-bottom:16px">
+        <div class="card-titre"><h3>Mes amis</h3></div>
+        <div id="amis"></div>
+      </div>
+
+      <div class="card card-pad">
+        <div class="card-titre"><h3>Demandes envoyées</h3></div>
+        <div id="envoyees"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/app.js"></script>
+<script>
+// Affiche une liste de comptes avec, sur chaque ligne, les boutons demandés
+function afficher(idZone, comptes, messageVide, boutons) {
+  const zone = document.getElementById(idZone);
+  zone.innerHTML = comptes.length ? '' : `<p class="muted">${messageVide}</p>`;
+  for (const compte of comptes) {
+    const ligne = document.createElement('div');
+    ligne.className = 'ligne-compte';
+    ligne.innerHTML = `${avatar(compte.nom, 42)}<div class="infos"><div class="nom"><span class="ellipsis"></span></div></div>`;
+    ligne.querySelector('.ellipsis').textContent = compte.nom;
+    for (const { libelle, classe, action } of boutons) {
+      const bouton = document.createElement('button');
+      bouton.className = `btn btn-sm ${classe}`;
+      bouton.textContent = libelle;
+      bouton.onclick = () => action(compte);
+      ligne.appendChild(bouton);
+    }
+    zone.appendChild(ligne);
+  }
+}
+
+async function charger() {
+  const { amis, recues, envoyees } = await api('/api/amis');
+
+  afficher('recues', recues, 'Aucune demande reçue.', [
+    { libelle: 'Accepter', classe: 'btn-primary', action: (c) => envoyer(`/api/amis/${c.id}/accepter`, 'POST', `Vous êtes ami avec ${c.nom}`) },
+    { libelle: 'Refuser', classe: 'btn-ghost', action: (c) => envoyer(`/api/amis/${c.id}`, 'DELETE', 'Demande refusée') }
+  ]);
+  afficher('amis', amis, 'Aucun ami pour le moment.', [
+    { libelle: 'Écrire', classe: '', action: (c) => { location.href = `/messagerie.html?avec=${c.id}`; } },
+    { libelle: 'Retirer', classe: 'btn-danger', action: retirer }
+  ]);
+  afficher('envoyees', envoyees, 'Aucune demande en attente.', [
+    { libelle: 'Annuler', classe: 'btn-ghost', action: (c) => envoyer(`/api/amis/${c.id}`, 'DELETE', 'Demande annulée') }
+  ]);
+}
+
+async function envoyer(url, method, message) {
+  try {
+    await api(url, { method });
+    toast(message);
+  } catch (err) { toastErreur(err); }
+  await charger();
+}
+
+async function retirer(compte) {
+  const ok = await confirmer({ titre: `Retirer ${compte.nom} de vos amis ?`, message: 'Il faudra renvoyer une demande pour redevenir amis.', bouton: 'Retirer', danger: true });
+  if (ok) await envoyer(`/api/amis/${compte.id}`, 'DELETE', 'Ami retiré');
+}
+
+(async () => {
+  await demarrerApp('amis');
+  document.getElementById('form-ami').onsubmit = async (e) => {
+    e.preventDefault();
+    const champ = document.getElementById('nom-ami');
+    try {
+      await api('/api/amis', { method: 'POST', body: { nom: champ.value } });
+      champ.value = '';
+      toast('Demande envoyée');
+      await charger();
+    } catch (err) { toastErreur(err); }
+  };
+  await charger();
+})();
+</script>
+</body>
+</html>
