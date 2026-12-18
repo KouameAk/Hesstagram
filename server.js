@@ -43,6 +43,7 @@ import { creerRoutesConversations } from './src/routes/conversations.routes.js';
 import { creerRoutesDemandesBan } from './src/routes/demandes-ban.routes.js';
 import { creerRoutesAmis } from './src/routes/amis.routes.js';
 import { creerRoutesGroupes } from './src/routes/groupes.routes.js';
+import { limiterConnexion } from './src/middlewares/limite-connexion.middleware.js';
 import { protegerMessagerie } from './src/websocket/protection.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -74,7 +75,7 @@ app.use(express.static(path.join(__dirname, 'src/public')));
 app.get('/api/config', (req, res) => res.json(config));
 app.use('/api', controleSession(db));
 app.post('/api/auth/register', validerInscription(db));
-app.post('/api/auth/login', controlerConnexion(db));
+app.post('/api/auth/login', limiterConnexion(), controlerConnexion(db));
 app.post(['/api/publications/photo', '/api/publications/video'], exigerSession, suivrePublicationMedia(db));
 app.post(['/api/publications/photo', '/api/publications/video'], extraireHashtagsPublication(db));
 app.use(['/api/publications/:id/like', '/api/publications/:id/dislike'], exigerSession, suivreReaction(db));
