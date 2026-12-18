@@ -35,6 +35,25 @@ export const COMPTES_PRECONFIGURES = [
 
 export function installerSchemaInterface(db) {
   db.exec(fs.readFileSync(CHEMIN_SCHEMA, 'utf-8'));
+
+  // La table `ami` de BDD.sqlite n'a pas de statut : on ajoute la colonne si elle manque.
+  const colonnes = db.prepare('PRAGMA table_info(ami)').all();
+  if (!colonnes.some((c) => c.name === 'statut')) {
+    db.exec("ALTER TABLE ami ADD COLUMN statut TEXT NOT NULL DEFAULT 'en_attente'");
+  }
+
+  // Clé publique du créateur au moment où il a créé le groupe : les membres en ont
+  // besoin pour lire la clé du groupe, même si ce compte change de clés ou disparaît.
+  const colonnesCle = db.prepare('PRAGMA table_info(cle_groupe_partagee)').all();
+  if (!colonnesCle.some((c) => c.name === 'cle_publique_createur')) {
+    db.exec('ALTER TABLE cle_groupe_partagee ADD COLUMN cle_publique_createur TEXT');
+  }
+
+  // Dernier message de groupe lu par chaque membre (pour les notifications).
+  const colonnesMembre = db.prepare('PRAGMA table_info(conversation_membre)').all();
+  if (!colonnesMembre.some((c) => c.name === 'dernier_lu')) {
+    db.exec('ALTER TABLE conversation_membre ADD COLUMN dernier_lu INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 function creerCompte(db, { nom, mdp, role }, date) {

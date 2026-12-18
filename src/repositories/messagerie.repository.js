@@ -67,8 +67,10 @@ export function enregistrerMessage(db, conversationId, expediteurId, contenu) {
 export function obtenirHistorique(db, conversationId, limite = 50) {
   return db
     .prepare(
-      `SELECT id_utilisateur AS expediteurId, iv, ciphertext, auth_tag AS authTag, date
-       FROM message WHERE id_conversation = ? ORDER BY date ASC LIMIT ?`,
+      `SELECT expediteurId, iv, ciphertext, authTag, date FROM (
+         SELECT id, id_utilisateur AS expediteurId, iv, ciphertext, auth_tag AS authTag, date
+         FROM message WHERE id_conversation = ? ORDER BY id DESC LIMIT ?
+       ) ORDER BY id ASC`,
     )
     .all(conversationId, limite);
 }

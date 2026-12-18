@@ -3,6 +3,7 @@ import { publierVideo, publierPhoto, recupererVideos, ErreurPublication } from '
 import { traiterUploadVideo, traiterUploadPhoto } from '../middlewares/upload.middleware.js';
 import { convertirVideoEnMp4 } from '../services/video.service.js';
 import { verifierToken } from '../middlewares/auth.middleware.js';
+import { retirerMetadonnees } from '../middlewares/metadonnees-photo.middleware.js';
 
 export function creerRoutesPublication(db) {
   const router = Router();
@@ -43,7 +44,7 @@ export function creerRoutesPublication(db) {
   });
 
   // Route photo — protégée par JWT, idUtilisateur extrait du token
-  router.post('/photo', verifierToken, traiterUploadPhoto, async (req, res) => {
+  router.post('/photo', verifierToken, traiterUploadPhoto, retirerMetadonnees, async (req, res) => {
     try {
       const idUtilisateur = req.user.id;
       const { description } = req.body;
