@@ -5,7 +5,10 @@ export function listerGroupes(db, idUtilisateur) {
   return db
     .prepare(
       `SELECT c.id, c.nom,
-              (SELECT COUNT(*) FROM conversation_membre WHERE id_conversation = c.id) AS nb_membres
+              (SELECT COUNT(*) FROM conversation_membre WHERE id_conversation = c.id) AS nb_membres,
+              (SELECT COUNT(*) FROM message msg
+                WHERE msg.id_conversation = c.id AND msg.id > m.dernier_lu
+                  AND msg.id_utilisateur != m.id_utilisateur) AS non_lus
        FROM conversation c
        JOIN conversation_membre m ON m.id_conversation = c.id AND m.id_utilisateur = ?
        WHERE c.type = 'groupe'
@@ -44,6 +47,11 @@ export function lireCleCreateur(db, idGroupe, idUtilisateur) {
   return db
     .prepare('SELECT cle_publique_createur AS cle FROM cle_groupe_partagee WHERE id_conversation = ? AND id_utilisateur = ?')
     .get(idGroupe, idUtilisateur)?.cle;
+}
+
+export function marquerLus(db, idGroupe, idUtilisateur, dernierId) {
+  db.prepare('UPDATE conversation_membre SET dernier_lu = ? WHERE id_conversation = ? AND id_utilisateur = ?')
+    .run(dernierId, idGroupe, idUtilisateur);
 }
 
 // Messages du groupe (apres = id du dernier message déjà reçu).

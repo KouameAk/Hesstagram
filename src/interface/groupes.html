@@ -63,7 +63,7 @@ async function chargerGroupes() {
   for (const g of groupes) {
     const bouton = document.createElement('button');
     bouton.className = 'conv-item' + (groupeActif?.id === g.id ? ' active' : '');
-    bouton.innerHTML = `${avatar(g.nom, 50)}<span class="infos"><span class="nom ellipsis" style="display:block"></span><span class="sous">${pluriel(g.nb_membres, 'membre')}</span></span>`;
+    bouton.innerHTML = `${avatar(g.nom, 50)}<span class="infos"><span class="nom ellipsis" style="display:block"></span><span class="sous">${pluriel(g.nb_membres, 'membre')}</span></span>${g.non_lus && groupeActif?.id !== g.id ? `<span class="compteur-badge">${g.non_lus}</span>` : ''}`;
     bouton.querySelector('.nom').textContent = g.nom;
     bouton.onclick = () => ouvrirGroupe(g.id).catch(toastErreur);
     zone.appendChild(bouton);
@@ -137,12 +137,17 @@ async function ouvrirGroupe(id) {
     <div class="infos"><div class="nom ellipsis"></div><div class="sous ellipsis"></div></div>`;
   tete.querySelector('.nom').textContent = groupe.nom;
   tete.querySelector('.sous').textContent = groupe.membres.map(membre => membre.nom).join(', ');
-  tete.querySelector('[data-retour]').onclick = () => document.getElementById('messagerie').classList.remove('conv-ouverte');
+  tete.querySelector('[data-retour]').onclick = () => {
+    document.getElementById('messagerie').classList.remove('conv-ouverte');
+    groupeActif = null;
+    chargerGroupes();
+  };
 
   fil.innerHTML = `<div class="bandeau-chiffre">${icone('cadenas')}Les messages du groupe sont chiffrés de bout en bout.</div>`;
   saisie.hidden = !cle;
   await chargerMessages();
   await chargerGroupes();
+  majCompteurs();
 }
 
 function afficherMessage(message, texte) {
@@ -189,7 +194,7 @@ function ouvrirWebSocket() {
   socket.onmessage = (evenement) => {
     const donnees = JSON.parse(evenement.data);
     if (donnees.type === 'erreur') toast(donnees.message, { type: 'erreur' });
-    if (donnees.type === 'message-groupe') chargerMessages();
+    if (donnees.type === 'message-groupe') chargerMessages().then(chargerGroupes).then(majCompteurs);
   };
   socket.onclose = () => setTimeout(ouvrirWebSocket, 3000);
 }
@@ -227,7 +232,7 @@ saisie.onsubmit = async (e) => {
   }
 
   // Filet de sécurité : relit régulièrement (groupe tout juste créé, coupure réseau)
-  setInterval(() => { chargerMessages(); chargerGroupes().catch(() => {}); }, 5000);
+  setInterval(() => { chargerMessages().then(chargerGroupes).catch(() => {}); }, 5000);
 })();
 </script>
 </body>

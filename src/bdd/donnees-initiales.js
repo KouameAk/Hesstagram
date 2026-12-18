@@ -48,6 +48,12 @@ export function installerSchemaInterface(db) {
   if (!colonnesCle.some((c) => c.name === 'cle_publique_createur')) {
     db.exec('ALTER TABLE cle_groupe_partagee ADD COLUMN cle_publique_createur TEXT');
   }
+
+  // Dernier message de groupe lu par chaque membre (pour les notifications).
+  const colonnesMembre = db.prepare('PRAGMA table_info(conversation_membre)').all();
+  if (!colonnesMembre.some((c) => c.name === 'dernier_lu')) {
+    db.exec('ALTER TABLE conversation_membre ADD COLUMN dernier_lu INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 function creerCompte(db, { nom, mdp, role }, date) {

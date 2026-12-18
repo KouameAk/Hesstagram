@@ -77,7 +77,10 @@ export function creerRoutesGroupes(db) {
   router.get('/groupes/:id/messages', exigerSession, (req, res) => {
     const groupe = groupes.trouverGroupe(db, Number(req.params.id), req.user.id);
     if (!groupe) return res.status(404).json({ error: 'Groupe introuvable.' });
-    res.json(groupes.listerMessages(db, groupe.id, Number(req.query.apres) || 0));
+    const messages = groupes.listerMessages(db, groupe.id, Number(req.query.apres) || 0);
+    // Les messages affichés sont considérés comme lus.
+    if (messages.length) groupes.marquerLus(db, groupe.id, req.user.id, messages.at(-1).id);
+    res.json(messages);
   });
 
   return router;

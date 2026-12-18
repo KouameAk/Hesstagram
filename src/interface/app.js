@@ -364,7 +364,7 @@ async function demarrerApp(actif) {
 
   app.hidden = false;
   majCompteurs();
-  setInterval(majCompteurs, 30000);
+  setInterval(majCompteurs, 10000);
   return MOI;
 }
 
@@ -376,6 +376,7 @@ function deconnexion() {
 }
 
 // ── Compteurs (messages non lus, demandes d'amis, signalements en attente) ──
+let anciensNonLus = null;   // pour repérer l'arrivée d'un nouveau message
 async function majCompteurs() {
   if (!MOI) return;
   const afficher = (nom, n) => {
@@ -386,7 +387,16 @@ async function majCompteurs() {
   };
   try {
     const contacts = await api('/api/messagerie/contacts');
-    afficher('messages', contacts.reduce((t, c) => t + c.non_lus, 0));
+    const prives = contacts.reduce((t, c) => t + c.non_lus, 0);
+    const groupes = (await api('/api/groupes')).reduce((t, g) => t + g.non_lus, 0);
+    afficher('messages', prives + groupes);
+    afficher('groupes', groupes);
+    if (anciensNonLus) {
+      // La page des messages privés prévient déjà elle-même
+      if (prives > anciensNonLus.prives && location.pathname !== '/messagerie.html') toast('Nouveau message privé');
+      if (groupes > anciensNonLus.groupes) toast('Nouveau message dans un groupe');
+    }
+    anciensNonLus = { prives, groupes };
     afficher('amis', (await api('/api/amis')).recues.length);
     if (estStaff(MOI.role)) afficher('signalements', (await api('/api/moderation/file')).length);
   } catch { /* hors ligne : on réessaiera */ }
