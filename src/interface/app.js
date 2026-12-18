@@ -325,7 +325,7 @@ async function demarrerApp(actif) {
     <a class="logo" href="/accueil.html"><img class="logo-marque" src="/logo_Hesstagram.png" alt="">Hesstagram</a>
     ${lienNav('accueil', '/accueil.html', 'Accueil', 'accueil', actif)}
     ${lienNav('messages', '/messagerie.html', 'Messagerie', 'messages', actif, 'messages')}
-    ${lienNav('amis', '/amis.html', 'Amis', 'comptes', actif)}
+    ${lienNav('amis', '/amis.html', 'Amis', 'comptes', actif, 'amis')}
     ${lienNav('compte', '/compte.html', 'Mon compte', 'reglages', actif)}
     <a class="btn btn-primary btn-creer" href="/publier.html">${icone('plus')}Publier</a>
     ${estStaff(MOI.role) ? `
@@ -352,7 +352,7 @@ async function demarrerApp(actif) {
     ${estStaff(MOI.role) ? lienBas('moderation', MOI.role === 'admin' ? '/admin.html' : '/moderation.html', 'bouclier', 'Console', 'signalements') : ''}
     <a class="fab" href="/publier.html" aria-label="Publier">${icone('plus')}</a>
     ${lienBas('messages', '/messagerie.html', 'messages', 'Messagerie', 'messages')}
-    ${lienBas('amis', '/amis.html', 'comptes', 'Amis')}
+    ${lienBas('amis', '/amis.html', 'comptes', 'Amis', 'amis')}
     ${lienBas('compte', '/compte.html', 'reglages', 'Mon compte')}`;
   document.body.appendChild(bas);
 
@@ -375,7 +375,7 @@ function deconnexion() {
   location.href = PAGE_CONNEXION;
 }
 
-// ── Compteurs (messages non lus, signalements en attente) ──
+// ── Compteurs (messages non lus, demandes d'amis, signalements en attente) ──
 async function majCompteurs() {
   if (!MOI) return;
   const afficher = (nom, n) => {
@@ -387,6 +387,7 @@ async function majCompteurs() {
   try {
     const contacts = await api('/api/messagerie/contacts');
     afficher('messages', contacts.reduce((t, c) => t + c.non_lus, 0));
+    afficher('amis', (await api('/api/amis')).recues.length);
     if (estStaff(MOI.role)) afficher('signalements', (await api('/api/moderation/file')).length);
   } catch { /* hors ligne : on réessaiera */ }
 }

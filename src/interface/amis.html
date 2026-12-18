@@ -67,6 +67,7 @@ function afficher(idZone, comptes, messageVide, boutons) {
 
 async function charger() {
   const { amis, recues, envoyees } = await api('/api/amis');
+  majCompteurs();   // met à jour la pastille « Amis » tout de suite
 
   afficher('recues', recues, 'Aucune demande reçue.', [
     { libelle: 'Accepter', classe: 'btn-primary', action: (c) => envoyer(`/api/amis/${c.id}/accepter`, 'POST', `Vous êtes ami avec ${c.nom}`) },
