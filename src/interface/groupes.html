@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f4f1">
+<title>Groupes · Hesstagram</title>
+<link rel="icon" href="/logo_Hesstagram.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body>
+<div class="app" id="app" hidden>
+  <main class="main" style="padding-bottom:0">
+    <div class="messagerie" id="messagerie">
+      <!-- Liste des groupes -->
+      <section class="conv-liste">
+        <header class="entete" style="position:static;background:none">
+          <h1>Groupes</h1>
+          <a class="btn btn-sm" href="/messagerie.html" style="margin-left:auto">Messages privés</a>
+        </header>
+        <div style="padding:0 22px 12px">
+          <button class="btn btn-primary btn-sm" id="nouveau" disabled>Nouveau groupe</button>
+          <div class="alerte alerte-danger" id="alerte-cle" hidden style="margin-top:12px"></div>
+        </div>
+        <div class="conv-items" id="liste-groupes"></div>
+      </section>
+
+      <!-- Conversation du groupe -->
+      <section class="chat">
+        <header class="chat-tete" id="chat-tete" hidden></header>
+        <div class="chat-fil" id="fil-messages">
+          <p class="muted" style="margin:auto">Choisissez un groupe ou créez-en un.</p>
+        </div>
+        <form class="chat-saisie barre-envoi" id="saisie" hidden>
+          <input class="input" id="texte" placeholder="Écrire au groupe…" autocomplete="off" maxlength="2000" required>
+          <button class="btn-envoi" type="submit" aria-label="Envoyer"><span data-ic="envoyer"></span></button>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="/app.js"></script>
+<script src="/chiffrement-navigateur.js"></script>
+<script src="/messagerie-client.js"></script>
+<script>
+let groupes = [];
+let groupeActif;      // { id, nom, membres }
+let cleGroupe;        // clé AES du groupe ouvert
+let dernierId = 0;
+let socket;
+
+const fil = document.getElementById('fil-messages');
+const saisie = document.getElementById('saisie');
+const champ = document.getElementById('texte');
+
+// ── Liste des groupes ──
+async function chargerGroupes() {
+  groupes = await api('/api/groupes');
+  const zone = document.getElementById('liste-groupes');
+  zone.innerHTML = groupes.length ? '' : '<p class="muted" style="padding:12px">Aucun groupe pour le moment.</p>';
+  for (const g of groupes) {
+    const bouton = document.createElement('button');
+    bouton.className = 'conv-item' + (groupeActif?.id === g.id ? ' active' : '');
+    bouton.innerHTML = `${avatar(g.nom, 50)}<span class="infos"><span class="nom ellipsis" style="display:block"></span><span class="sous">${pluriel(g.nb_membres, 'membre')}</span></span>`;
+    bouton.querySelector('.nom').textContent = g.nom;
+    bouton.onclick = () => ouvrirGroupe(g.id).catch(toastErreur);
+    zone.appendChild(bouton);
+  }
+}
+
+// ── Création : une clé aléatoire, chiffrée une fois pour chaque membre ──
+async function creerNouveauGroupe(nom, idsMembres) {
+  const cle = bufferVersBase64(crypto.getRandomValues(new Uint8Array(32)));
+  const cles = [];
+  for (const id of [MOI.id, ...idsMembres]) {
+    const membre = await api(`/api/messagerie/contacts/${id}`);      // sa clé publique
+    const secret = await cleSecreteAvec(MOI, membre.publicKey);
+    cles.push({ id, ...await chiffrerMessage(cle, secret) });
+  }
+  return api('/api/groupes', { method: 'POST', body: { nom, cles } });
+}
+
+async function formulaireGroupe() {
+  const contacts = (await api('/api/messagerie/contacts')).filter(c => c.a_cle);
+  const m = ouvrirModal({
+    titre: 'Nouveau groupe',
+    largeur: 460,
+    corps: `
+      <div class="field"><label for="nom-groupe">Nom du groupe</label><input class="input" id="nom-groupe" maxlength="50"></div>
+      <p>Cochez au moins 2 membres. Seuls les comptes qui ont activé la messagerie sont proposés.</p>
+      <div data-membres style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow:auto"></div>`,
+    pied: '<button class="btn" data-fermer>Annuler</button><button class="btn btn-primary" data-ok>Créer</button>'
+  });
+  for (const c of contacts) {
+    const ligne = document.createElement('label');
+    ligne.innerHTML = `<input type="checkbox" value="${c.id}"> <span></span>`;
+    ligne.querySelector('span').textContent = c.nom;
+    m.$('[data-membres]').appendChild(ligne);
+  }
+  m.$('[data-ok]').onclick = async () => {
+    const ids = [...m.dialog.querySelectorAll('input[type="checkbox"]:checked')].map(c => Number(c.value));
+    try {
+      const { id } = await creerNouveauGroupe(m.$('#nom-groupe').value, ids);
+      m.fermer();
+      toast('Groupe créé');
+      await ouvrirGroupe(id);
+    } catch (err) { toastErreur(err); }
+  };
+}
+
+// ── Conversation ──
+async function ouvrirGroupe(id) {
+  const groupe = await api(`/api/groupes/${id}`);
+
+  // Ma copie de la clé du groupe, déchiffrée avec ma clé privée
+  let cle = null;
+  try {
+    const secret = await cleSecreteAvec(MOI, groupe.clePubliqueCreateur);
+    const brute = base64VersBuffer(await dechiffrerMessage(groupe.cle, secret));
+    cle = await crypto.subtle.importKey('raw', brute, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  } catch {
+    toast('Impossible de lire la clé de ce groupe avec ce navigateur', { type: 'erreur' });
+  }
+
+  groupeActif = groupe;
+  cleGroupe = cle;
+  dernierId = 0;
+  document.getElementById('messagerie').classList.add('conv-ouverte');
+
+  const tete = document.getElementById('chat-tete');
+  tete.hidden = false;
+  tete.innerHTML = `
+    <button class="btn btn-icon" data-retour aria-label="Retour aux groupes">${icone('retour')}</button>
+    ${avatar(groupe.nom, 48)}
+    <div class="infos"><div class="nom ellipsis"></div><div class="sous ellipsis"></div></div>`;
+  tete.querySelector('.nom').textContent = groupe.nom;
+  tete.querySelector('.sous').textContent = groupe.membres.map(membre => membre.nom).join(', ');
+  tete.querySelector('[data-retour]').onclick = () => document.getElementById('messagerie').classList.remove('conv-ouverte');
+
+  fil.innerHTML = `<div class="bandeau-chiffre">${icone('cadenas')}Les messages du groupe sont chiffrés de bout en bout.</div>`;
+  saisie.hidden = !cle;
+  await chargerMessages();
+  await chargerGroupes();
+}
+
+function afficherMessage(message, texte) {
+  const deMoi = message.expediteurId === MOI.id;
+  const ligne = document.createElement('div');
+  ligne.className = `bulle-ligne ${deMoi ? 'moi' : ''}`;
+  ligne.innerHTML = `${deMoi ? '' : avatar(message.expediteur, 32)}<div class="bulle"></div>`;
+  const bulle = ligne.querySelector('.bulle');
+  if (!deMoi) {
+    const nom = document.createElement('div');
+    nom.style.cssText = 'font-size:12px;font-weight:600';
+    nom.textContent = message.expediteur;
+    bulle.appendChild(nom);
+  }
+  bulle.append(texte ?? 'Message illisible');        // texte brut : aucun HTML injecté
+  const heure = new Date(message.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  bulle.insertAdjacentHTML('beforeend', `<span class="heure">${heure}</span>`);
+  fil.appendChild(ligne);
+  fil.scrollTop = fil.scrollHeight;
+}
+
+// Un seul chargement à la fois, pour ne pas afficher deux fois le même message
+let chargement = Promise.resolve();
+function chargerMessages() {
+  chargement = chargement.then(async () => {
+    const groupe = groupeActif;
+    if (!groupe) return;
+    const messages = await api(`/api/groupes/${groupe.id}/messages?apres=${dernierId}`);
+    for (const message of messages) {
+      let texte = null;
+      try { texte = await dechiffrerMessage(message, cleGroupe); } catch { /* illisible */ }
+      if (groupeActif !== groupe) return;            // on a changé de groupe entre-temps
+      dernierId = message.id;
+      afficherMessage(message, texte);
+    }
+  }).catch(toastErreur);
+  return chargement;
+}
+
+// ── Envoi et réception en direct (WebSocket du projet) ──
+function ouvrirWebSocket() {
+  const protocole = location.protocol === 'https:' ? 'wss' : 'ws';
+  socket = new WebSocket(`${protocole}://${location.host}/?token=${encodeURIComponent(jetonDeSession())}`);
+  socket.onmessage = (evenement) => {
+    const donnees = JSON.parse(evenement.data);
+    if (donnees.type === 'erreur') toast(donnees.message, { type: 'erreur' });
+    if (donnees.type === 'message-groupe') chargerMessages();
+  };
+  socket.onclose = () => setTimeout(ouvrirWebSocket, 3000);
+}
+
+saisie.onsubmit = async (e) => {
+  e.preventDefault();
+  const texte = champ.value.trim();
+  if (!texte) return;
+  if (socket.readyState !== WebSocket.OPEN) {
+    toast('Connexion en cours, réessayez dans un instant', { type: 'erreur' });
+    return;
+  }
+  const contenu = await chiffrerMessage(texte, cleGroupe);   // chiffré avant de partir
+  socket.send(JSON.stringify({ type: 'message-groupe', groupId: String(groupeActif.id), contenu }));
+  champ.value = '';
+  setTimeout(chargerMessages, 300);
+};
+
+(async () => {
+  await demarrerApp('messages');
+  poserIcones();
+  await chargerGroupes();
+  ouvrirWebSocket();
+
+  // Chiffrement : mêmes clés que les messages privés
+  const etat = await chiffrementDisponible() ? await assurerCles(MOI) : 'indisponible';
+  if (etat === 'ok' || etat === 'creee') {
+    const bouton = document.getElementById('nouveau');
+    bouton.disabled = false;
+    bouton.onclick = () => formulaireGroupe().catch(toastErreur);
+  } else {
+    const alerte = document.getElementById('alerte-cle');
+    alerte.hidden = false;
+    alerte.textContent = 'Les clés de chiffrement de ce navigateur ne sont pas utilisables : voyez la page Messagerie.';
+  }
+
+  // Filet de sécurité : relit régulièrement (groupe tout juste créé, coupure réseau)
+  setInterval(() => { chargerMessages(); chargerGroupes().catch(() => {}); }, 5000);
+})();
+</script>
+</body>
+</html>

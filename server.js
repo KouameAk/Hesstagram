@@ -42,6 +42,7 @@ import { creerRoutesCompte } from './src/routes/compte.routes.js';
 import { creerRoutesConversations } from './src/routes/conversations.routes.js';
 import { creerRoutesDemandesBan } from './src/routes/demandes-ban.routes.js';
 import { creerRoutesAmis } from './src/routes/amis.routes.js';
+import { creerRoutesGroupes } from './src/routes/groupes.routes.js';
 import { protegerMessagerie } from './src/websocket/protection.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,7 @@ app.use('/api/publications', creerRoutesFil(db));
 app.use('/api', creerRoutesSignalements(db));
 app.use('/api', creerRoutesDemandesBan(db));
 app.use('/api', creerRoutesAmis(db));
+app.use('/api', creerRoutesGroupes(db));
 app.use('/api', creerRoutesConversations(db));
 app.use('/api/compte', creerRoutesCompte(db));
 app.use('/api/admin', creerRoutesAdministration(db));

@@ -105,10 +105,17 @@ export function bilanSuppression(db, id) {
  */
 export function supprimerCompte(db, id, avantCommit) {
   const bilan = bilanSuppression(db, id);
+  // Ses conversations, sauf les groupes où il reste d'autres membres : ceux-là sont gardés.
   const conversations = db
-    .prepare('SELECT id_conversation FROM conversation_membre WHERE id_utilisateur = ? UNION SELECT id FROM conversation WHERE id_createur = ?')
-    .all(id, id)
-    .map((c) => c.id_conversation);
+    .prepare(
+      `SELECT c.id FROM conversation c
+       WHERE (c.id_createur = :id
+              OR EXISTS(SELECT 1 FROM conversation_membre m WHERE m.id_conversation = c.id AND m.id_utilisateur = :id))
+         AND NOT (c.type IS 'groupe'
+              AND EXISTS(SELECT 1 FROM conversation_membre m WHERE m.id_conversation = c.id AND m.id_utilisateur != :id))`,
+    )
+    .all({ id })
+    .map((c) => c.id);
   const sesPubs = 'SELECT id FROM publication WHERE id_utilisateur = ?';
 
   db.exec('BEGIN');
@@ -131,6 +138,7 @@ export function supprimerCompte(db, id, avantCommit) {
     db.prepare('DELETE FROM message WHERE id_utilisateur = ?').run(id);
     db.prepare('DELETE FROM cle_groupe_partagee WHERE id_utilisateur = ?').run(id);
     db.prepare('DELETE FROM conversation_membre WHERE id_utilisateur = ?').run(id);
+    db.prepare('UPDATE conversation SET id_createur = NULL WHERE id_createur = ?').run(id);   // groupes gardés
 
     db.prepare('DELETE FROM notification WHERE id_utilisateur = ?').run(id);
     db.prepare('DELETE FROM signalement WHERE "id_signalé" = ? OR id_signalant = ?').run(id, id);

@@ -41,6 +41,13 @@ export function installerSchemaInterface(db) {
   if (!colonnes.some((c) => c.name === 'statut')) {
     db.exec("ALTER TABLE ami ADD COLUMN statut TEXT NOT NULL DEFAULT 'en_attente'");
   }
+
+  // Clé publique du créateur au moment où il a créé le groupe : les membres en ont
+  // besoin pour lire la clé du groupe, même si ce compte change de clés ou disparaît.
+  const colonnesCle = db.prepare('PRAGMA table_info(cle_groupe_partagee)').all();
+  if (!colonnesCle.some((c) => c.name === 'cle_publique_createur')) {
+    db.exec('ALTER TABLE cle_groupe_partagee ADD COLUMN cle_publique_createur TEXT');
+  }
 }
 
 function creerCompte(db, { nom, mdp, role }, date) {
