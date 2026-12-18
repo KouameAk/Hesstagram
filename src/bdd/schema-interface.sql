@@ -15,6 +15,19 @@ CREATE TABLE IF NOT EXISTS `suspension` (
     FOREIGN KEY (`id_utilisateur`) REFERENCES `utilisateur` (`id`)
 );
 
+-- Demande de ban envoyée par un modérateur, traitée par un administrateur.
+-- Statut : 'en_attente', 'acceptee' ou 'refusee'.
+CREATE TABLE IF NOT EXISTS `demande_ban` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `id_vise` INTEGER NOT NULL,
+    `id_modo` INTEGER NOT NULL,
+    `raison` TEXT NOT NULL,
+    `date` DATETIME NOT NULL,
+    `statut` TEXT NOT NULL DEFAULT 'en_attente',
+    FOREIGN KEY (`id_vise`) REFERENCES `utilisateur` (`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`id_modo`) REFERENCES `utilisateur` (`id`) ON DELETE CASCADE
+);
+
 -- Journal des actions (tableau de bord, décisions, journal du site).
 -- Volontairement sans clé étrangère : le nom et le rôle sont recopiés, la trace
 -- reste lisible même après la suppression du compte.

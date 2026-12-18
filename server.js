@@ -40,6 +40,7 @@ import { creerRoutesSignalements } from './src/routes/signalements.routes.js';
 import { creerRoutesAdministration } from './src/routes/administration.routes.js';
 import { creerRoutesCompte } from './src/routes/compte.routes.js';
 import { creerRoutesConversations } from './src/routes/conversations.routes.js';
+import { creerRoutesDemandesBan } from './src/routes/demandes-ban.routes.js';
 import { protegerMessagerie } from './src/websocket/protection.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -89,6 +90,7 @@ app.use('/api', creerRoutesHashtags(db));
 // Interface intégrée : nouvelles routes
 app.use('/api/publications', creerRoutesFil(db));
 app.use('/api', creerRoutesSignalements(db));
+app.use('/api', creerRoutesDemandesBan(db));
 app.use('/api', creerRoutesConversations(db));
 app.use('/api/compte', creerRoutesCompte(db));
 app.use('/api/admin', creerRoutesAdministration(db));
