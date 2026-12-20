@@ -51,7 +51,7 @@ au démarrage.
 |---|---|---|
 | Connexion / inscription | `index.html` | `POST /api/auth/login`, `POST /api/auth/register` (groupe). Mot de passe de 12 à 64 caractères |
 | Fil | `accueil.html` | `GET /api/publications` ; j'aime / je n'aime pas : `POST`/`DELETE /api/publications/:id/like` et `/dislike` (groupe) ; `POST /api/signalements` ; `DELETE /api/publications/:id` |
-| Publier | `publier.html` | `POST /api/publications/photo` et `/video` (groupe, conversion MP4) |
+| Publier | `publier.html` | `POST /api/publications/photo` et `/video` (groupe, conversion MP4). La photo peut aussi recevoir un filtre du serveur : voir [Filtres photo](#filtres-photo-côté-serveur) |
 | Messagerie | `messagerie.html` | WebSocket du groupe, `POST /api/messagerie/cle-publique` (groupe), `GET /api/messagerie/contacts`, `/conversation/:id` |
 | Mon compte | `compte.html` | `GET /api/compte`, `PUT /api/compte/mot-de-passe`, `DELETE /api/compte` |
 | Console de modération | `moderation.html` | `GET /api/moderation/file`, `DELETE /api/moderation/signalements/:id` |
@@ -75,6 +75,27 @@ toujours sous **`/groupe/`** (ex. <http://localhost:3000/groupe/admin.html>).
 - Sur un autre appareil, la clé privée n'existe pas : « Mon compte » permet d'en
   générer une nouvelle (les anciens messages deviennent illisibles).
 
+### Filtres photo côté serveur
+
+`POST /api/publications/photo` accepte un champ de formulaire facultatif **`filtre`** :
+`nb`, `sepia`, `contraste`, `saturation`, `vintage` ou `froid` (la liste, avec les
+noms affichés, est donnée par `GET /api/publications/filtres`). Sans ce champ, ou
+avec `aucun`, la photo est publiée telle quelle, comme avant.
+
+- Le serveur applique le filtre avec ffmpeg (`ffmpeg-static`, comme la conversion
+  des vidéos) et publie le fichier filtré à la place de celui qui a été envoyé.
+  La photo garde son format (JPEG, PNG ou WebP) et sa transparence ; l'orientation
+  EXIF d'une photo de téléphone est appliquée aux pixels.
+- Ce sont **les mêmes six filtres que l'éditeur de la page Publier** (mêmes réglages
+  CSS, traduits en filtres ffmpeg) : une photo filtrée par le serveur ressemble à
+  l'aperçu, à 4 niveaux sur 255 près. `filtres-photos.test.js` compare les deux listes
+  et les couleurs obtenues.
+- Refus (400, JSON `{ success: false, message }`, aucun fichier conservé) : filtre
+  inconnu, GIF / SVG / autre format, WebP animé, image illisible.
+- La page Publier continue de filtrer dans le navigateur (aperçu instantané) et
+  n'envoie donc pas ce champ : brancher la page sur le serveur reviendrait à
+  envoyer la photo non filtrée avec `filtre=<id>`.
+
 ## Organisation du code ajouté
 
 ```
@@ -85,9 +106,12 @@ src/bdd/donnees-initiales.js   comptes préconfigurés + démonstration
 scripts/seed-demo.js       npm run seed
 src/middlewares/session.middleware.js   vérification du token et du compte
 src/middlewares/suivi.middleware.js     règles d'inscription, refus des comptes suspendus, journal
+src/middlewares/filtre-photo.middleware.js   champ « filtre » de l'envoi d'une photo
+src/services/filtres-photo.service.js   les six filtres et leur application avec ffmpeg
 src/websocket/protection.js             garde-fou devant le WebSocket du groupe
 src/routes|services|repositories/…      fil, signalements, compte, conversations, administration
 interface.test.js          tests de la couche ajoutée
+filtres-photos.test.js     tests des filtres photo côté serveur
 ```
 
 `server.js` reçoit uniquement des lignes en plus : les imports, la préparation de
@@ -114,6 +138,9 @@ devant les routes du groupe et les nouvelles routes.
    de fluent-ffmpeg charge un *fichier* de préréglage (inexistant), pas l'option
    x264 : **toute publication de vidéo échouait en erreur 500**. L'option passe dans
    `outputOptions` (`'-preset veryfast'`), avec le même effet voulu.
+3. **`src/routes/publication.routes.js`** — lignes ajoutées uniquement : le middleware
+   `traiterFiltrePhoto` entre l'envoi et la publication de `POST /photo`, et
+   `GET /filtres`. Sans champ `filtre`, la route se comporte exactement comme avant.
 
 ## Correctif à remonter au groupe
 
