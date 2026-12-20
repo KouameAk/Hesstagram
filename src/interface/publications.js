@@ -91,6 +91,15 @@ function menuPublication(p, { onSupprime }) {
     return items;
   }
   items.push({ libelle: `Écrire à ${p.auteur}`, icone: 'messages', action: () => { location.href = `/messagerie.html?avec=${p.auteur_id}`; } });
+  items.push({
+    libelle: `Ajouter ${p.auteur} en ami`, icone: 'suivre',
+    action: async () => {
+      try {
+        await api('/api/amis', { method: 'POST', body: { id: p.auteur_id } });
+        toast('Demande d’ami envoyée');
+      } catch (err) { toastErreur(err); }
+    }
+  });
   items.push('-', { libelle: 'Signaler la publication', icone: 'drapeau', danger: true, action: () => signalerPublication(p) });
   if (estStaff(MOI.role)) {
     items.push({ libelle: 'Retirer (modération)', icone: 'bouclier', danger: true, action: () => retirerPublicationModeration(p, onSupprime) });

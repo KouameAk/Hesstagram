@@ -5,6 +5,7 @@ import { traiterFiltrePhoto } from '../middlewares/filtre-photo.middleware.js';
 import { convertirVideoEnMp4 } from '../services/video.service.js';
 import { listerFiltresPhoto } from '../services/filtres-photo.service.js';
 import { verifierToken } from '../middlewares/auth.middleware.js';
+import { retirerMetadonnees } from '../middlewares/metadonnees-photo.middleware.js';
 
 export function creerRoutesPublication(db) {
   const router = Router();

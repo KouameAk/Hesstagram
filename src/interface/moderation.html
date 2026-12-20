@@ -32,6 +32,12 @@
 
     <div class="kpis" id="kpis"></div>
 
+    <!-- Demandes de ban des modérateurs (visible par l'admin seulement) -->
+    <div class="card card-pad" id="demandes" style="margin-bottom:16px" hidden>
+      <div class="card-titre"><h3>Demandes de ban</h3></div>
+      <div id="liste-demandes"></div>
+    </div>
+
     <div class="table-outils card" style="border-radius:var(--r-lg);margin-bottom:16px;border:none">
       <div class="input-icone">
         <span data-ic="recherche"></span>
@@ -109,6 +115,7 @@ function afficherDossiers() {
         <button class="btn btn-sm btn-dark" data-voir>${icone('oeil', 'icone-sm')}Publications</button>
         <button class="btn btn-sm" data-clore>${icone('coche', 'icone-sm')}Clore le dossier</button>
         ${MOI.role === 'admin' ? `<a class="btn btn-sm btn-soft" href="/admin.html#comptes-${d.id}">${icone('interdit', 'icone-sm')}Sanctionner</a>` : ''}
+        ${MOI.role === 'modo' && d.role !== 'admin' && d.id !== MOI.id && !d.suspendu ? `<button class="btn btn-sm btn-danger" data-ban>${icone('interdit', 'icone-sm')}Demander un ban</button>` : ''}
       </div>`;
     carte.querySelector('[data-nom]').textContent = d.nom;
 
@@ -127,8 +134,70 @@ function afficherDossiers() {
 
     carte.querySelector('[data-voir]').onclick = () => voirPublications(d);
     carte.querySelector('[data-clore]').onclick = () => clore(d);
+    const boutonBan = carte.querySelector('[data-ban]');
+    if (boutonBan) boutonBan.onclick = () => demanderBan(d);
     zone.appendChild(carte);
   }
+}
+
+// ── Demandes de ban ──
+
+// Côté modérateur : envoyer une demande
+function demanderBan(d) {
+  const m = ouvrirModal({
+    titre: `Demander le ban de ${d.nom}`,
+    largeur: 480,
+    corps: `
+      <div class="field">
+        <label for="raison-ban">Raison</label>
+        <textarea class="input" id="raison-ban" rows="3" maxlength="500"></textarea>
+      </div>`,
+    pied: `<button class="btn" data-fermer>Annuler</button><button class="btn btn-primary" data-ok>Envoyer la demande</button>`
+  });
+  m.$('[data-ok]').onclick = async () => {
+    try {
+      await api('/api/moderation/demandes-ban', { method: 'POST', body: { id_vise: d.id, raison: m.$('#raison-ban').value } });
+      m.fermer();
+      toast('Demande envoyée à l’administration');
+    } catch (err) { toastErreur(err); }
+  };
+}
+
+// Côté admin : voir les demandes, accepter ou refuser
+async function chargerDemandes() {
+  if (MOI.role !== 'admin') return;
+  const demandes = await api('/api/admin/demandes-ban');
+  document.getElementById('demandes').hidden = !demandes.length;
+
+  const zone = document.getElementById('liste-demandes');
+  zone.innerHTML = '';
+  for (const demande of demandes) {
+    const ligne = document.createElement('div');
+    ligne.className = 'rapport';
+    ligne.style.marginTop = '8px';
+    ligne.innerHTML = `
+      <div class="corps"><b data-vise></b><div data-raison style="overflow-wrap:anywhere"></div><div class="meta">demandé par <span data-modo></span> · ${ilYa(demande.date)}</div></div>
+      <button class="btn btn-xs btn-danger" data-accepter>Accepter</button>
+      <button class="btn btn-xs btn-ghost" data-refuser>Refuser</button>`;
+    ligne.querySelector('[data-vise]').textContent = demande.vise;
+    ligne.querySelector('[data-raison]').textContent = demande.raison;
+    ligne.querySelector('[data-modo]').textContent = demande.modo;
+    ligne.querySelector('[data-accepter]').onclick = () => repondreDemande(demande, 'acceptee');
+    ligne.querySelector('[data-refuser]').onclick = () => repondreDemande(demande, 'refusee');
+    zone.appendChild(ligne);
+  }
+}
+
+async function repondreDemande(demande, decision) {
+  if (decision === 'acceptee') {
+    const ok = await confirmer({ titre: `Bannir ${demande.vise} ?`, message: 'Le compte sera suspendu sans date de fin.', bouton: 'Bannir', danger: true });
+    if (!ok) return;
+  }
+  try {
+    await api(`/api/admin/demandes-ban/${demande.id}`, { method: 'POST', body: { decision } });
+    toast(decision === 'acceptee' ? 'Compte banni' : 'Demande refusée');
+    await charger();
+  } catch (err) { toastErreur(err); }
 }
 
 async function classer(liste, decision) {
@@ -206,6 +275,7 @@ async function charger() {
   signalements = await api('/api/moderation/file');
   afficherKpis();
   afficherDossiers();
+  await chargerDemandes();
   document.querySelectorAll('[data-badge="signalements"]').forEach(el => { el.hidden = !signalements.length; el.textContent = signalements.length; });
 }
 
