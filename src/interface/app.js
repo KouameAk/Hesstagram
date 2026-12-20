@@ -116,6 +116,7 @@ const ICONES = {
   sortie: '<path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14"/><path d="M9.8 16.4 5.4 12l4.4-4.4M5.4 12H15"/>',
   coeur: '<path d="M12 19.8s-7.6-4.6-7.6-10.1A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 7.6 2.6c0 5.5-7.6 10.1-7.6 10.1z"/>',
   pouce_bas: '<path d="M7.5 13.3V4.6M7.5 13.3l3.5 6.1a1.9 1.9 0 0 0 3.5-1.3l-.6-3.3h4.1a2 2 0 0 0 2-2.4l-1.1-5.9a2.5 2.5 0 0 0-2.4-2H7.5M7.5 13.3H5a1.5 1.5 0 0 1-1.5-1.5V6.1A1.5 1.5 0 0 1 5 4.6h2.5"/>',
+  republier: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
   envoyer: '<path d="M20.4 3.6 10.2 13.8M20.4 3.6 14 20.2l-3.8-6.4-6.4-3.8z"/>',
   camera: '<rect x="3.5" y="6.5" width="12" height="11" rx="3"/><path d="m15.5 11 5-2.7v7.4l-5-2.7z"/>',
   image: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="9.2" cy="9.4" r="1.6"/><path d="m20 15.2-4.4-4.4L7.2 19.6"/>',
@@ -142,7 +143,10 @@ const ICONES = {
   activite: '<path d="M3.5 12h3.8l2.6-6.2 4.2 12.4 2.6-6.2h3.8"/>',
   filtre: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   hashtag: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>',
-  recadrer: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>'
+  recadrer: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+  curseurs: '<path d="M5 8h6M15 8h4M5 16h2M11 16h8"/><circle cx="13" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
+  rotation_gauche: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  rotation_droite: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'
 };
 
 function icone(nom, classe = '') {

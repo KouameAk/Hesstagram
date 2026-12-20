@@ -36,6 +36,7 @@ import {
   protegerUploads
 } from './src/middlewares/suivi.middleware.js';
 import { creerRoutesFil } from './src/routes/fil.routes.js';
+import { creerRoutesRepublications } from './src/routes/republication.routes.js';
 import { creerRoutesSignalements } from './src/routes/signalements.routes.js';
 import { creerRoutesAdministration } from './src/routes/administration.routes.js';
 import { creerRoutesCompte } from './src/routes/compte.routes.js';
@@ -92,6 +93,7 @@ app.use('/api', creerRoutesHashtags(db));
 
 // Interface intégrée : nouvelles routes
 app.use('/api/publications', creerRoutesFil(db));
+app.use('/api/publications', creerRoutesRepublications(db));
 app.use('/api', creerRoutesSignalements(db));
 app.use('/api', creerRoutesDemandesBan(db));
 app.use('/api', creerRoutesAmis(db));
